@@ -14,12 +14,12 @@
 <style>
 :root{
   --bg:#f6f2ee;--card:#fff;--text:#231c17;--muted:#7b6f66;--line:#e7dfd8;
-  --fire:#e8590c;--fire2:#ff8a3d;--fireSoft:#fde8dc;--blue:#2b7de9;--blueSoft:#dceafd;
+  --fire:#e8590c;--fire2:#ff8a3d;--fireSoft:#fde8dc;--blue:#2b7de9;--blueSoft:#dceafd;--fg0:#b4b2a9;--fg1:#c9c7bf;--fg2:#dcdad3;--fgE:#d6cfc8;--ecoTx:#c2410c;
   --ok:#2f9e44;--warn:#e03131;--warnSoft:#ffe3e3;--finOff:#b4b2a9;
 }
 @media (prefers-color-scheme:dark){
   :root{--bg:#1b1613;--card:#27201b;--text:#f3ece6;--muted:#a3968c;--line:#3a312a;
-  --fireSoft:#47271a;--blueSoft:#1d3047;--warnSoft:#4a2020;--finOff:#5f5e5a;}
+  --fireSoft:#47271a;--blueSoft:#1d3047;--warnSoft:#4a2020;--finOff:#5f5e5a;--fg0:#5f5e5a;--fg1:#7b7a75;--fg2:#9a988f;--fgE:#4a4440;--ecoTx:#ffd478;}
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;background:var(--bg);color:var(--text);font:16px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
@@ -97,6 +97,25 @@ svg.gz{display:block;width:100%;overflow:visible}
 .card.rad.radOn{border-color:var(--blue)}
 .btn.radB{background:var(--blueSoft);color:var(--blue);min-width:92px}
 .radIco{position:relative;flex:none;width:58px;height:42px}
+.feu{display:flex;align-items:center;gap:12px}
+.card.feu.fOn,.card.feu.fEco{border-color:var(--fire)}
+.feuIco{width:42px;height:42px;border-radius:12px;transition:transform .25s}
+.feuIco.pop{transform:scale(1.12)}
+.feuIco path{transition:fill .35s}
+.feu .fl0{fill:#e8590c}.feu .fl1{fill:#ff8a3d}.feu .fl2{fill:#ffd478}
+.feu.fOff .fl0{fill:var(--fg0)}.feu.fOff .fl1{fill:var(--fg1)}.feu.fOff .fl2{fill:var(--fg2)}
+.feu.fEco .fl0{fill:var(--fgE)}
+.feuTx{flex:1;min-width:0}
+.feu .st{font-weight:400;font-size:14px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.feu .st b{color:var(--fire2)}
+.feuT{font-weight:500;font-size:13px;color:var(--muted)}
+.feu{gap:10px}
+.btn.feuB,.btn.feuOff{flex:none;padding:0;height:42px;display:flex;align-items:center;justify-content:center;white-space:nowrap;margin:0}
+.btn.feuB{width:96px;background:var(--fireSoft);color:var(--fire2)}
+.feu.fOn .btn.feuB{background:var(--line);color:var(--text)}
+.feu.fEco .btn.feuB{color:var(--ecoTx)}
+.btn.feuOff{width:58px;background:var(--line);color:var(--text)}
+.feu.fOff .btn.feuOff{color:var(--muted)}
 .radIco svg{position:absolute;left:0;top:0;overflow:visible}
 
 .btn{border:0;border-radius:14px;padding:12px 16px;font-size:16px;font-weight:700;cursor:pointer;background:var(--line);color:var(--text)}
@@ -221,6 +240,12 @@ textarea{width:100%;font:inherit;font-size:16px;padding:12px;border-radius:12px;
       <div class="mini"><b id="weekN">0</b><span>7 derniers jours</span></div>
       <div class="mini"><b id="rateN">–</b><span>sacs / jour</span></div>
     </div>
+    <div class="card feu fOff" id="feuCard" style="display:none">
+      <span class="lTile feuIco" id="feuIco"></span>
+      <div class="feuTx"><div class="ttl" style="margin:0 0 2px;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Feu<span class="feuT" id="feuT"></span></div><div class="st" id="feuSt">Éteint</div></div>
+      <button class="btn feuB" id="feuBtn" onclick="feuMain()">ON</button>
+      <button class="btn feuOff" onclick="feuSet('off')">OFF</button>
+    </div>
     <div class="card rad" id="radCard">
       <div class="radIco"><svg id="radSvg" width="58" height="42" viewBox="0 0 58 42"><rect x="1" y="34" width="56" height="4" rx="2" fill="#888780"/><rect x="2" y="38" width="4" height="4" fill="#888780"/><rect x="52" y="38" width="4" height="4" fill="#888780"/></svg><svg id="radFx" width="58" height="42"></svg></div>
       <div style="flex:1;min-width:0"><div class="ttl" style="margin:0 0 2px;font-size:15px;white-space:nowrap">Radiateurs électriques</div><div class="st" id="radSt">Éteints</div></div>
@@ -237,6 +262,8 @@ textarea{width:100%;font:inherit;font-size:16px;padding:12px;border-radius:12px;
     <h2><span class="pas blue" data-ic="bolt"></span>Radiateurs électriques</h2>
     <div class="note" id="radNote"></div>
     <div class="cmp" id="radCmp"></div>
+    <h2><span class="pas fire" data-ic="flame"></span>Suivi des allumages</h2>
+    <div id="feuStats"></div>
     <h2><span class="pas fire" data-ic="chart"></span>Évolution</h2>
     <div class="seg" id="segView">
       <button data-cv="aire">Mois</button><button data-cv="cote">Côte à côte</button><button data-cv="sup">Superposées</button><button data-cv="cumul">Cumul</button>
@@ -318,6 +345,7 @@ textarea{width:100%;font:inherit;font-size:16px;padding:12px;border-radius:12px;
     <div class="card">
       <div class="ttl"><span class="pas grey" data-ic="info"></span>Appli</div>
       <label style="display:flex;align-items:center;justify-content:space-between;font-size:16px;color:var(--text);margin:10px 2px 4px">Animations<input type="checkbox" id="sAnim" style="width:24px;height:24px;-webkit-appearance:checkbox;appearance:auto;accent-color:#e8590c" onchange="cfg.anim=this.checked;saveCfg();renderHome()"></label>
+      <label style="display:flex;align-items:center;justify-content:space-between;font-size:16px;color:var(--text);margin:10px 2px 4px">Suivi des allumages<input type="checkbox" id="sFeu" style="width:24px;height:24px;-webkit-appearance:checkbox;appearance:auto;accent-color:#e8590c" onchange="cfg.feu=this.checked;saveCfg();renderHome()"></label>
       <label id="twRow" style="display:none;align-items:center;justify-content:space-between;font-size:16px;color:var(--text);margin:10px 2px 4px">Livraison spéciale<input type="checkbox" id="sTw" style="width:24px;height:24px;-webkit-appearance:checkbox;appearance:auto;accent-color:#e8590c" onchange="cfg.twingo=this.checked;saveCfg()"></label>
       <div class="note" onclick="verTap()">Version <span id="ver"></span></div>
       <button class="btn ghost wide" onclick="forceUpdate()">Rechercher une mise à jour</button>
@@ -511,7 +539,7 @@ if(typeof module!=='undefined') module.exports = globalThis.Estimateur;
 
 </script>
 <script>
-const VERSION = '1.9.5';
+const VERSION = '1.9.7';
 const ICONS = {
   flame:'<path d="M12 3c.8 3.2 5 5.6 5 10.2a5 5 0 0 1-10 0c0-2.1 1-3.6 2.1-4.6.2 1.6 1 2.6 2.1 3C10.9 9 11 6 12 3z"/><path d="M12 21a2.2 2.2 0 0 1-2.2-2.2c0-1.4 1.2-2.2 2.2-3.6 1 1.4 2.2 2.2 2.2 3.6A2.2 2.2 0 0 1 12 21z"/>',
   plus:'<path d="M12 5v14M5 12h14"/>',
@@ -596,6 +624,9 @@ function stockNow(){
 function sacs(){ return alive().filter(e=>e.t==='sac'); }
 function radEvents(){ return alive().filter(e=>e.t==='on'||e.t==='off'); }
 function radState(){ const r = radEvents(); return r.length ? r[r.length-1] : null; }
+/* Feu : allumé / mode éco / éteint */
+function feuLast(){ const f = alive().filter(e=>e.t==='feu'); return f.length ? f[f.length-1] : null; }
+const feuMode = () => { const l = feuLast(); return l ? l.k : 'off'; };
 // millisecondes radiateurs allumés entre a et b
 function onMs(a, b){
   let tot = 0, start = null;
@@ -688,6 +719,30 @@ function renderHome(){
   $('radBtn').textContent = on ? 'Couper' : 'Allumer';
   if(!radBusy) radFins(on);
   radWaves(on);
+  renderFeu();
+}
+function sinceTxt(ts){ const lab = dayLabel(ts); return lab==="aujourd'hui" ? hm(ts) : lab==='hier' ? 'hier '+hm(ts) : 'le '+new Date(ts).toLocaleDateString('fr-FR',{day:'numeric',month:'short'}); }
+function renderFeu(){
+  const c = $('feuCard'); c.style.display = cfg.feu ? 'flex' : 'none'; if(!cfg.feu) return;
+  if(!$('feuIco').firstChild) $('feuIco').innerHTML = `<svg width="31" height="31" viewBox="-0.66 -1.3 1.32 1.32">${LOGO_FLAME.map(([col,d],i)=>`<path class="fl${i}" d="${d}"/>`).join('')}</svg>`;
+  const m = feuMode(), l = feuLast();
+  c.classList.toggle('fOff', m==='off'); c.classList.toggle('fOn', m==='on'); c.classList.toggle('fEco', m==='eco');
+  $('feuSt').innerHTML = m==='off' ? 'Éteint' : '<b>'+(m==='eco'?'Mode éco':'Allumé')+'</b>';
+  $('feuT').textContent = l ? '\u00a0· '+sinceTxt(l.ts) : '';
+  $('feuBtn').textContent = m==='off' ? 'ON' : m==='on' ? 'Mode éco' : 'Éco ✓';
+}
+function feuMain(){ const m = feuMode(); feuSet(m==='on' ? 'eco' : 'on'); }
+function feuSet(k){
+  if(feuMode()===k) return;
+  addEvent({t:'feu', k, ts:Date.now()});
+  if(animOn()){ const i = $('feuIco'); i.classList.add('pop'); setTimeout(()=>i.classList.remove('pop'), 250); }
+}
+function sheetFeu(ev){
+  openSheet(`<h3>Modifier</h3>
+    <label>État du feu</label><select id="fT"><option value="on" ${ev.k==='on'?'selected':''}>Allumé</option><option value="eco" ${ev.k==='eco'?'selected':''}>Mode éco</option><option value="off" ${ev.k==='off'?'selected':''}>Éteint</option></select>
+    <label>Heure</label><input id="fD" type="datetime-local" value="${toInput(ev.ts)}">`,
+    [{label:'Annuler'}, {label:'Supprimer',cls:'red',fn:()=>delAsk(ev)},
+     {label:'Enregistrer', cls:'fire', fn:()=>{ updEvent(ev.id, {k:$('fT').value, ts:fromInput($('fD').value)}); }}]);
 }
 
 /* ---------- Actions ---------- */
@@ -988,13 +1043,8 @@ function sheetInventaire(ev){
         const nn = parseInt($('fN').value); if(!(nn>=0)){ alert('Nombre invalide'); return false; }
         const o = {n:nn, ts:fromInput($('fD').value)};
         if(ev){ updEvent(ev.id,o); return; }
-        const cur = stockNow();
-        if(nn > cur){ const d = nn - cur;
-          openSheet(`<h3>Le stock augmente de ${d} sac${d>1?'s':''}</h3><div class="note">C'est une livraison ? Elle sera enregistrée avec son prix, pour les dépenses et les statistiques.</div>`,
-            [{label:'Non, correction', fn:()=>{ addEvent(Object.assign({t:'inv'},o)); }},
-             {label:'Oui, livraison', cls:'fire', fn:()=>{ setTimeout(()=>sheetAchat(null,{n:d, ts:o.ts}), 50); }}]);
-          return false; }
         addEvent(Object.assign({t:'inv'},o));
+        toast('Stock mis à jour : '+nn+' sac'+(nn>1?'s':''));
      }}]);
 }
 function sheetRad(ev){
@@ -1074,7 +1124,63 @@ function renderStats(){
   $('radCmp').innerHTML = `<div class="kv on"><b>${rOn!=null?nf(rOn):'–'}</b><span>sacs/jour radiateurs allumés${diff?'<br>'+diff:''}</span></div>
     <div class="kv"><b>${rOff!=null?nf(rOff):'–'}</b><span>sacs/jour radiateurs éteints</span></div>`;
 
+  renderFeuStats(a, b);
   renderChart(); renderMonths(); renderBuys();
+}
+/* ---------- Suivi des allumages (stats) ---------- */
+const dayKey = ts => { const d = new Date(ts); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); };
+function feuDays(){
+  const ev = alive().filter(e=>e.t==='feu'), days = {};
+  const get = k => days[k] || (days[k] = {on:0, eco:0, starts:0});
+  ev.forEach((e,i)=>{
+    if(e.k==='off') return;
+    const prev = ev[i-1]; if(e.k==='on' && (!prev || prev.k==='off')) get(dayKey(e.ts)).starts++;
+    let t = e.ts; const end = ev[i+1] ? ev[i+1].ts : Date.now();
+    while(t < end){
+      const nx = new Date(t); nx.setHours(24,0,0,0); const seg = Math.min(+nx, end), o = get(dayKey(t));
+      o.on += seg-t; if(e.k==='eco') o.eco += seg-t; t = seg;
+    }
+  });
+  return days;
+}
+const hh = ms => { const h = ms/3.6e6; return nf(h, h<10 ? 1 : 0)+' h'; };
+function renderFeuStats(a, b){
+  const box = $('feuStats');
+  if(!cfg.feu){
+    box.innerHTML = `<div class="card" style="display:flex;gap:12px;align-items:flex-start"><span class="lTile" style="width:40px;height:40px;border-radius:11px"><svg width="22" height="22" viewBox="0 0 24 24" style="fill:var(--fg1)">${ICONS.flame}</svg></span><div><div class="ttl" style="margin:0 0 4px;font-size:15px">Suivi des allumages désactivé</div><div class="note" style="margin:0">Pour voir ces statistiques, active « Suivi des allumages » dans les Réglages.</div></div></div>`;
+    return;
+  }
+  const days = feuDays(), keys = Object.keys(days).sort();
+  if(!keys.length){ box.innerHTML = '<div class="card"><div class="note" style="margin:0">Aucun allumage saisi pour l\'instant. Utilise la case Feu de l\'accueil.</div></div>'; return; }
+  // période
+  let on=0, eco=0, st=0; const list=[];
+  for(let t=new Date(a).setHours(0,0,0,0); t<=b; t=new Date(new Date(t).getFullYear(), new Date(t).getMonth(), new Date(t).getDate()+1).getTime()){
+    const o = days[dayKey(t)] || {on:0,eco:0,starts:0}; on+=o.on; eco+=o.eco; st+=o.starts; list.push({t, o});
+  }
+  const n = sumSacs(a, b+1);
+  const kp = [[hh(on),'de feu allumé'],[st,'allumage'+(st>1?'s':'')],[on?nf(100*eco/on,0)+' %':'–','du temps en mode éco'],[on>=5*3.6e6?nf(n/(on/3.6e6),2):'–','sac par heure de feu']];
+  // graphique : par jour (≤31 jours) sinon par semaine
+  const weekly = list.length>31, groups=[];
+  if(weekly){ for(let i=0;i<list.length;i+=7){ const g=list.slice(i,i+7); groups.push({t:g[0].t, on:g.reduce((x,y)=>x+y.o.on,0)/g.length, eco:g.reduce((x,y)=>x+y.o.eco,0)/g.length}); } }
+  else list.forEach(x=>groups.push({t:x.t, on:x.o.on, eco:x.o.eco}));
+  const W=330, H=140, bw=Math.max(3, Math.min(30, (W-20)/groups.length*.72)), step=(W-20)/groups.length, mx=Math.max(6*3.6e6, ...groups.map(g=>g.on))*1.08, every=Math.ceil(groups.length/7);
+  const bars = groups.map((g,i)=>{
+    const x=10+i*step+(step-bw)/2, h1=g.on/mx*100, h2=g.eco/mx*100;
+    const lab = i%every===0 ? `<text x="${x+bw/2}" y="${H-6}" text-anchor="middle" font-size="10" fill="var(--muted)">${new Date(g.t).toLocaleDateString('fr-FR',{day:'numeric',month:'short'})}</text>` : '';
+    return (g.on? `<rect x="${x}" y="${115-h1}" width="${bw}" height="${h1}" rx="${Math.min(4,bw/2)}" fill="#e8590c"/>`:'') + (g.eco? `<rect x="${x}" y="${115-h2}" width="${bw}" height="${h2}" rx="${Math.min(4,bw/2)}" fill="var(--fgE)" opacity=".95"/>`:'') + lab;
+  }).join('');
+  // tableau par mois
+  const months = {}; keys.forEach(k=>{ const m=k.slice(0,7), o=days[k]; const r = months[m]||(months[m]={on:0,eco:0,starts:0}); r.on+=o.on; r.eco+=o.eco; r.starts+=o.starts; });
+  const rows = Object.keys(months).sort().reverse().slice(0,24).map(m=>{
+    const [y,mo]=m.split('-').map(Number), d0=new Date(y,mo-1,1), d1=new Date(y,mo,1), r=months[m], sc=sumSacs(+d0,+d1);
+    return `<tr><td>${d0.toLocaleDateString('fr-FR',{month:'long',year:'numeric'})}</td><td>${r.starts}</td><td>${hh(r.on)}</td><td>${hh(r.eco)}</td><td>${sc}</td><td>${r.on>=3*3.6e6?nf(sc/(r.on/3.6e6),2):'–'}</td></tr>`;
+  }).join('');
+  box.innerHTML = `<div class="grid">${kp.map(([v,l])=>`<div class="kv"><b>${v}</b><span>${l}</span></div>`).join('')}</div>
+    <div class="card" style="padding:12px 8px 10px;margin-top:12px"><div class="ttl" style="margin:0 6px 6px;font-size:15px">Heures de feu ${weekly?'par jour (moyenne par semaine)':'par jour'}</div>
+      <svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Heures de feu"><line x1="10" x2="${W-10}" y1="115" y2="115" stroke="var(--line)"/>${bars}</svg>
+      <div class="legend" style="margin:4px 6px 0"><span><i style="display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;background:#e8590c"></i>Allumé</span><span><i style="display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;background:var(--fgE)"></i>dont mode éco</span></div></div>
+    <div class="card" style="padding:6px 12px"><table><tr><th>Mois</th><th>Allum.</th><th>Heures</th><th>Éco</th><th>Sacs</th><th>Sac/h</th></tr>${rows}</table>
+      <div class="note" style="margin:6px 0 4px">Sac/h : sacs brûlés divisés par les heures de feu. À lire quand plusieurs semaines sont saisies.</div></div>`;
 }
 function buckets(){
   const now = new Date(), out = [];
@@ -1448,6 +1554,7 @@ function renderHist(){
     else if(e.t==='achat'){ icn='truck'; cl='brown'; tx = 'Achat de '+e.n+(e.n>1?' sacs':' sac')+' · '+(e.p ? eur(e.p)+'/sac' : 'offert'); }
     else if(e.t==='inv'){ icn='box'; cl='box'; tx = 'Stock compté : '+e.n+' sacs'; }
     else if(e.t==='poele'){ icn= e.k==='install'?'stove':'wrench'; cl='grey'; tx = POELE_K[e.k]||'Poêle'; }
+    else if(e.t==='feu'){ icn = e.k==='off' ? 'power' : 'flame'; cl = e.k==='off' ? 'grey' : 'fire'; tx = e.k==='off' ? 'Feu éteint' : e.k==='eco' ? 'Feu en mode éco' : 'Feu allumé'; }
     else if(e.t==='on'){ icn='bolt'; cl='blue'; tx = 'Radiateurs allumés'; }
     else { icn='power'; cl='grey'; tx = 'Radiateurs coupés'; }
     html += `<div class="swipe"><button class="swDel" onclick="swDel('${e.id}')" aria-label="Supprimer">${ic('trash')}</button><div class="item" onclick="itemTap('${e.id}')"><span class="chip ${cl}">${ic(icn)}</span><div class="tx">${tx}${(e.by||e.note)?'<small>'+esc([e.note,e.by].filter(Boolean).join(' · '))+'</small>':''}</div><div class="tm">${hm(e.ts)}</div></div></div>`;
@@ -1503,14 +1610,14 @@ function swDel(id){
 }
 function editEv(id){
   const e = data.events.find(x=>x.id===id); if(!e) return;
-  if(e.t==='poele') sheetPoele(e); else if(e.t==='sac') sheetSac(e); else if(e.t==='achat') sheetAchat(e); else if(e.t==='inv') sheetInventaire(e); else sheetRad(e);
+  if(e.t==='poele') sheetPoele(e); else if(e.t==='sac') sheetSac(e); else if(e.t==='achat') sheetAchat(e); else if(e.t==='inv') sheetInventaire(e); else if(e.t==='feu') sheetFeu(e); else sheetRad(e);
 }
 
 /* ---------- Réglages ---------- */
 function renderSet(){
   $('sQui').value = cfg.qui||''; $('sSeuil').value = S().seuil; $('sPoids').value = poids();
   $('sOwner').value = cfg.owner||''; $('sRepo').value = cfg.repo||''; $('sToken').value = cfg.token||'';
-  $('ver').textContent = VERSION; $('twRow').style.display = cfg.twUnlocked ? 'flex' : 'none'; $('sTw').checked = !!cfg.twingo; $('sAnim').checked = cfg.anim!==false;
+  $('ver').textContent = VERSION; $('twRow').style.display = cfg.twUnlocked ? 'flex' : 'none'; $('sTw').checked = !!cfg.twingo; $('sAnim').checked = cfg.anim!==false; $('sFeu').checked = !!cfg.feu;
   $('syncInfo').textContent = cfg.lastSync ? 'Dernière synchro : '+dayLabel(cfg.lastSync)+' à '+hm(cfg.lastSync) : '';
 }
 function saveSync(){
