@@ -14,12 +14,12 @@
 <style>
 :root{
   --bg:#f6f2ee;--card:#fff;--text:#231c17;--muted:#7b6f66;--line:#e7dfd8;
-  --fire:#e8590c;--fire2:#ff8a3d;--fireSoft:#fde8dc;--blue:#2b7de9;--blueSoft:#dceafd;--fg0:#b4b2a9;--fg1:#c9c7bf;--fg2:#dcdad3;--fgE:#d6cfc8;--ecoTx:#c2410c;
+  --fire:#e8590c;--fire2:#ff8a3d;--fireSoft:#fde8dc;--blue:#2b7de9;--blueSoft:#dceafd;--fg0:#b4b2a9;--fg1:#c9c7bf;--fg2:#dcdad3;--fgE:#d6cfc8;--ecoTx:#c2410c;--ecoBar:#c4b8ad;
   --ok:#2f9e44;--warn:#e03131;--warnSoft:#ffe3e3;--finOff:#b4b2a9;
 }
 @media (prefers-color-scheme:dark){
   :root{--bg:#1b1613;--card:#27201b;--text:#f3ece6;--muted:#a3968c;--line:#3a312a;
-  --fireSoft:#47271a;--blueSoft:#1d3047;--warnSoft:#4a2020;--finOff:#5f5e5a;--fg0:#5f5e5a;--fg1:#7b7a75;--fg2:#9a988f;--fgE:#4a4440;--ecoTx:#ffd478;}
+  --fireSoft:#47271a;--blueSoft:#1d3047;--warnSoft:#4a2020;--finOff:#5f5e5a;--fg0:#5f5e5a;--fg1:#7b7a75;--fg2:#9a988f;--fgE:#4a4440;--ecoTx:#ffd478;--ecoBar:#7d736b;}
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;background:var(--bg);color:var(--text);font:16px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
@@ -142,6 +142,7 @@ h2{font-size:18px;margin:18px 4px 6px}
 .cmp{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .cmp .kv.on{border-color:var(--blue)}
 .cmp .kv.on b{color:var(--blue)}
+.feuCmp .kv.on{border-color:var(--fire)}.feuCmp .kv.on b{color:var(--fire)}
 .legend{font-size:12px;color:var(--muted);display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:6px}.legend span{white-space:nowrap}
 .dot{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:4px;vertical-align:-1px}
 table{width:100%;border-collapse:collapse;font-size:14px}
@@ -284,7 +285,7 @@ textarea{width:100%;font:inherit;font-size:16px;padding:12px;border-radius:12px;
   <!-- HISTORIQUE -->
   <section class="view" id="v-hist">
     <div class="seg" id="segHist">
-      <button data-h="all">Tout</button><button data-h="sac">Sacs</button><button data-h="achat">Achats</button><button data-h="rad">Radiateurs</button>
+      <button data-h="all">Tout</button><button data-h="sac">Sacs</button><button data-h="achat">Achats</button><button data-h="rad">Radiateurs</button><button data-h="feu" id="hFeu">Feu</button>
     </div>
     <div id="histList"></div>
   </section>
@@ -542,7 +543,7 @@ if(typeof module!=='undefined') module.exports = globalThis.Estimateur;
 
 </script>
 <script>
-const VERSION = '1.9.11';
+const VERSION = '1.9.12';
 const ICONS = {
   flame:'<path d="M12 3c.8 3.2 5 5.6 5 10.2a5 5 0 0 1-10 0c0-2.1 1-3.6 2.1-4.6.2 1.6 1 2.6 2.1 3C10.9 9 11 6 12 3z"/><path d="M12 21a2.2 2.2 0 0 1-2.2-2.2c0-1.4 1.2-2.2 2.2-3.6 1 1.4 2.2 2.2 2.2 3.6A2.2 2.2 0 0 1 12 21z"/>',
   plus:'<path d="M12 5v14M5 12h14"/>',
@@ -1169,28 +1170,74 @@ function renderFeuStats(a, b){
   }
   const n = sumSacs(a, b+1);
   const kp = [[hh(on),'de feu allumé'],[st,'allumage'+(st>1?'s':'')],[on?nf(100*eco/on,0)+' %':'–','du temps en mode éco'],[on>=5*3.6e6?nf(n/(on/3.6e6),2):'–','sac par heure de feu']];
-  // graphique : par jour (≤31 jours) sinon par semaine
-  const weekly = list.length>31, groups=[];
-  if(weekly){ for(let i=0;i<list.length;i+=7){ const g=list.slice(i,i+7); groups.push({t:g[0].t, on:g.reduce((x,y)=>x+y.o.on,0)/g.length, eco:g.reduce((x,y)=>x+y.o.eco,0)/g.length}); } }
-  else list.forEach(x=>groups.push({t:x.t, on:x.o.on, eco:x.o.eco}));
-  const W=330, H=140, bw=Math.max(3, Math.min(30, (W-20)/groups.length*.72)), step=(W-20)/groups.length, mx=Math.max(6*3.6e6, ...groups.map(g=>g.on))*1.08, every=Math.ceil(groups.length/7);
+  // consommation selon le mode : pour chaque sac, heures de feu normal et éco jusqu'au sac suivant ;
+  // on cherche ce que brûle une heure de chaque mode (moindres carrés : sacs ≈ a × heures normal + b × heures éco)
+  const md = modeRates(a, b);
+  const cmp = md.ok
+    ? `<div class="kv on"><b>${nf(md.a*24)}</b><span>sacs/jour feu normal</span></div>
+       <div class="kv"><b>${nf(md.b*24)}</b><span>sacs/jour en éco${md.a>0?'<br><b style="display:inline;font-size:12px;color:'+(md.b<=md.a?'#2f9e44':'var(--red,#e03131)')+'">'+(md.b<=md.a?'':'+')+nf((md.b/md.a-1)*100,0)+' % de granulés</b>':''}</span></div>`
+    : `<div class="kv on"><b>–</b><span>sacs/jour feu normal</span></div><div class="kv"><b>–</b><span>sacs/jour en éco</span></div>`;
+  const cmpNote = md.ok ? 'Ce qu\'une journée entière de feu brûle dans chaque mode. Estimation sur '+md.n+' sacs.'
+    : 'Pas encore assez de données sur cette période : il faut plusieurs semaines de feu, avec des moments en normal et en éco.';
+  // graphique : par jour (moyenne par semaine au-delà d'un mois) ou 12 derniers mois
+  const fv = cfg.fview || 'mois';
+  let groups = [], title;
+  if(fv==='mois'){
+    const now = new Date();
+    for(let i=11;i>=0;i--){ const d0 = new Date(now.getFullYear(), now.getMonth()-i, 1), k = d0.getFullYear()+'-'+String(d0.getMonth()+1).padStart(2,'0');
+      const r = {on:0, eco:0}; keys.forEach(x=>{ if(x.startsWith(k)){ r.on+=days[x].on; r.eco+=days[x].eco; } });
+      groups.push({lab: MCOURT[d0.getMonth()], on:r.on, eco:r.eco}); }
+    title = 'Heures de feu par mois';
+  } else {
+    const weekly = list.length>31;
+    if(weekly){ for(let i=0;i<list.length;i+=7){ const g=list.slice(i,i+7); groups.push({t:g[0].t, on:g.reduce((x,y)=>x+y.o.on,0)/g.length, eco:g.reduce((x,y)=>x+y.o.eco,0)/g.length}); } }
+    else list.forEach(x=>groups.push({t:x.t, on:x.o.on, eco:x.o.eco}));
+    groups.forEach(g=>g.lab = new Date(g.t).toLocaleDateString('fr-FR',{day:'numeric',month:'short'}));
+    title = weekly ? 'Heures de feu par jour (moyenne par semaine)' : 'Heures de feu par jour';
+  }
+  const W=330, H=150, base=122, step=(W-20)/groups.length, bw=Math.max(3, Math.min(30, step*.68)), mx=Math.max(fv==='mois'?20*3.6e6:6*3.6e6, ...groups.map(g=>g.on))*1.12, every=fv==='mois'?1:Math.ceil(groups.length/7);
   const bars = groups.map((g,i)=>{
-    const x=10+i*step+(step-bw)/2, h1=g.on/mx*100, h2=g.eco/mx*100;
-    const lab = i%every===0 ? `<text x="${x+bw/2}" y="${H-6}" text-anchor="middle" font-size="10" fill="var(--muted)">${new Date(g.t).toLocaleDateString('fr-FR',{day:'numeric',month:'short'})}</text>` : '';
-    return (g.on? `<rect x="${x}" y="${115-h1}" width="${bw}" height="${h1}" rx="${Math.min(4,bw/2)}" fill="#e8590c"/>`:'') + (g.eco? `<rect x="${x}" y="${115-h2}" width="${bw}" height="${h2}" rx="${Math.min(4,bw/2)}" fill="var(--fgE)" opacity=".95"/>`:'') + lab;
+    const x=10+i*step+(step-bw)/2, he=g.eco/mx*100, hn=(g.on-g.eco)/mx*100, r=Math.min(4,bw/2);
+    let o = '';
+    if(g.eco) o += `<rect x="${x}" y="${base-he}" width="${bw}" height="${he}" rx="${r}" fill="var(--ecoBar)"/>`;
+    if(g.on-g.eco>0) o += `<rect x="${x}" y="${base-he-hn}" width="${bw}" height="${hn}" rx="${r}" fill="#e8590c"/>`;
+    if(fv==='mois' && g.on) o += `<text x="${x+bw/2}" y="${base-he-hn-4}" text-anchor="middle" font-size="9" fill="var(--muted)">${nf(100*g.eco/g.on,0)}%</text>`;
+    if(i%every===0) o += `<text x="${x+bw/2}" y="${H-12}" text-anchor="middle" font-size="${fv==='mois'?9.5:10}" fill="var(--muted)">${g.lab}</text>`;
+    return o;
   }).join('');
-  // tableau par mois
+  // tableau des 12 derniers mois
   const months = {}; keys.forEach(k=>{ const m=k.slice(0,7), o=days[k]; const r = months[m]||(months[m]={on:0,eco:0,starts:0}); r.on+=o.on; r.eco+=o.eco; r.starts+=o.starts; });
-  const rows = Object.keys(months).sort().reverse().slice(0,24).map(m=>{
+  const rows = Object.keys(months).sort().reverse().slice(0,12).map(m=>{
     const [y,mo]=m.split('-').map(Number), d0=new Date(y,mo-1,1), d1=new Date(y,mo,1), r=months[m], sc=sumSacs(+d0,+d1);
-    return `<tr><td>${d0.toLocaleDateString('fr-FR',{month:'long',year:'numeric'})}</td><td>${r.starts}</td><td>${hh(r.on)}</td><td>${hh(r.eco)}</td><td>${sc}</td><td>${r.on>=3*3.6e6?nf(sc/(r.on/3.6e6),2):'–'}</td></tr>`;
+    return `<tr><td>${MCOURT[mo-1]} ${String(y).slice(2)}</td><td>${r.starts}</td><td>${hh(r.on-r.eco)}</td><td>${hh(r.eco)}</td><td>${r.on?nf(100*r.eco/r.on,0)+' %':'–'}</td><td>${sc}</td></tr>`;
   }).join('');
   box.innerHTML = `<div class="grid">${kp.map(([v,l])=>`<div class="kv"><b>${v}</b><span>${l}</span></div>`).join('')}</div>
-    <div class="card" style="padding:12px 8px 10px;margin-top:12px"><div class="ttl" style="margin:0 6px 6px;font-size:15px">Heures de feu ${weekly?'par jour (moyenne par semaine)':'par jour'}</div>
-      <svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Heures de feu"><line x1="10" x2="${W-10}" y1="115" y2="115" stroke="var(--line)"/>${bars}</svg>
-      <div class="legend" style="margin:4px 6px 0"><span><i style="display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;background:#e8590c"></i>Allumé</span><span><i style="display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;background:var(--fgE)"></i>dont mode éco</span></div></div>
-    <div class="card" style="padding:6px 12px"><table><tr><th>Mois</th><th>Allum.</th><th>Heures</th><th>Éco</th><th>Sacs</th><th>Sac/h</th></tr>${rows}</table>
-      <div class="note" style="margin:6px 0 4px">Sac/h : sacs brûlés divisés par les heures de feu. À lire quand plusieurs semaines sont saisies.</div></div>`;
+    <div class="cmp feuCmp" style="margin-top:12px">${cmp}</div><div class="note" style="margin:6px 2px 0">${cmpNote}</div>
+    <div class="card" style="padding:12px 8px 10px;margin-top:12px">
+      <div class="seg" id="segFeu" style="margin:0 6px 8px"><button data-f="jour" class="${fv==='jour'?'on':''}" onclick="cfg.fview='jour';saveCfg();renderStats()">Par jour</button><button data-f="mois" class="${fv==='mois'?'on':''}" onclick="cfg.fview='mois';saveCfg();renderStats()">12 mois</button></div>
+      <div class="ttl" style="margin:0 6px 4px;font-size:14px;color:var(--muted);font-weight:600">${title}</div>
+      <svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="${title}"><line x1="10" x2="${W-10}" y1="${base}" y2="${base}" stroke="var(--line)"/>${bars}</svg>
+      <div class="legend" style="margin:2px 6px 0"><span><i style="display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;background:#e8590c"></i>Feu normal</span><span><i style="display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;background:var(--ecoBar)"></i>Mode éco</span></div></div>
+    <div class="card" style="padding:6px 12px"><table><tr><th>Mois</th><th>Allum.</th><th>Normal</th><th>Éco</th><th>% éco</th><th>Sacs</th></tr>${rows}</table></div>`;
+}
+// Ce que brûle une heure de feu normal (a) et une heure d'éco (b), en sacs.
+function modeRates(a, b){
+  const fe = alive().filter(e=>e.t==='feu'); if(!fe.length) return {ok:false};
+  const start = fe[0].ts, sc = sacs();
+  const segs = []; // périodes de feu : [début, fin, éco ?]
+  fe.forEach((e,i)=>{ if(e.k!=='off') segs.push([e.ts, fe[i+1] ? fe[i+1].ts : Date.now(), e.k==='eco']); });
+  let snn=0, see=0, sne=0, sbn=0, sbe=0, cnt=0, Hn=0, He=0;
+  for(let i=0;i<sc.length-1;i++){
+    const x=sc[i], y=sc[i+1]; if(x.ts<Math.max(a,start) || y.ts>b) continue;
+    let hn=0, he=0; segs.forEach(([s0,s1,ec])=>{ const o = overlap(s0,s1,x.ts,y.ts)/3.6e6; if(ec) he+=o; else hn+=o; });
+    if(hn+he < 0.5) continue; // feu non noté pendant ce sac
+    snn+=hn*hn; see+=he*he; sne+=hn*he; sbn+=x.n*hn; sbe+=x.n*he; cnt++; Hn+=hn; He+=he;
+  }
+  const det = snn*see - sne*sne;
+  if(cnt<8 || Hn<24 || He<24 || det <= 0.05*snn*see) return {ok:false};
+  const ra = (sbn*see - sbe*sne)/det, rb = (sbe*snn - sbn*sne)/det;
+  if(!(ra>0 && rb>0)) return {ok:false};
+  return {ok:true, a:ra, b:rb, n:cnt};
 }
 function buckets(){
   const now = new Date(), out = [];
@@ -1552,6 +1599,9 @@ function sheetPoele(ev, kind){
 
 /* ---------- Historique ---------- */
 function renderHist(){
+  const showFeu = !!cfg.feu || data.events.some(e=>e.t==='feu' && !e.del);
+  $('hFeu').style.display = showFeu ? '' : 'none'; $('segHist').querySelector('[data-h="rad"]').textContent = showFeu ? 'Radiat.' : 'Radiateurs';
+  if(!showFeu && histF==='feu') histF = 'all';
   document.querySelectorAll('#segHist button').forEach(b=>b.classList.toggle('on', b.dataset.h===histF));
   const ev = alive().filter(e=> histF==='all' || (histF==='rad' ? (e.t==='on'||e.t==='off') : e.t===histF || (histF==='achat' && e.t==='inv'))).reverse();
   if(!ev.length){ $('histList').innerHTML = '<div class="empty">Rien pour l\'instant</div>'; return; }
