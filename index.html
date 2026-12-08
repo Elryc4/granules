@@ -422,18 +422,24 @@ function recentRate(evs, now){
   if(!irregular && past.filter(x=>x.ts > now - W).length < 6) W = 45*DAY;
   W = Math.min(W, now - past[0].ts); if(W < 3*DAY) return null;
   const a = now - W;
+  // rythme des sacs déjà terminés (entre le début de la fenêtre et le dernier sac versé)
+  const lastTs = past[past.length-1].ts; let bc = 0, tc = 0;
+  for(let i=0;i<past.length-1;i++){ const s0 = past[i].ts, s1 = past[i+1].ts, d = s1 - s0;
+    if(d > abs) continue; const ov = Math.max(0, Math.min(s1, lastTs) - Math.max(s0, a)); bc += past[i].n * ov / d; tc += ov; }
+  const rateC = tc > 2*DAY ? bc / (tc/DAY) : null;
+  const lastN = past[past.length-1].n, dLast = rateC ? Math.min(abs, Math.max(3600e3, lastN / rateC * DAY)) : med;
   // segments de combustion : [début, fin] ; une pause trop longue = absence (on ne compte pas ce temps)
   let burned = 0, absent = 0;
   for(let i=0;i<past.length;i++){
     const s0 = past[i].ts, nxt = i+1 < past.length ? past[i+1].ts : null;
-    let d = nxt ? nxt - s0 : med;
+    let d = nxt ? nxt - s0 : Math.max(dLast, now - s0);
     if(nxt && d > abs){ const gapA = s0 + med, gapB = nxt; absent += Math.max(0, Math.min(gapB, now) - Math.max(gapA, a)); d = med; }
     if(!nxt && now - s0 > abs){ absent += Math.max(0, now - Math.max(s0 + med, a)); }
     const e0 = s0 + d, ov = Math.max(0, Math.min(e0, now) - Math.max(s0, a));
     burned += past[i].n * ov / d;
   }
   const t = W - absent;
-  return t > DAY ? {rate: burned / (t/DAY), irregular, cv, med} : null;
+  return t > DAY ? {rate: burned / (t/DAY), irregular, cv, med, dLast, W} : null;
 }
 
 /* estimate({events:[{ts,n}], stock, now, estHiver})
@@ -447,7 +453,7 @@ function estimate(o){
   const rr = recentRate(evs, now), rate = rr ? rr.rate : null, irregular = !!(rr && rr.irregular);
   // part du dernier sac versé qui n'a pas encore brûlé (au rythme habituel)
   const lastEv = evs.filter(e=>e.ts<=now).pop();
-  const medI = rr && rr.med ? rr.med : 3*DAY;
+  const medI = rr && rr.dLast ? rr.dLast : 3*DAY;
   const inStove = lastEv && cur.length ? lastEv.n * Math.max(0, 1 - (now - lastEv.ts)/medI) : 0;
   const curN = Math.max(0, curPoured - inStove); // sacs réellement brûlés cette saison
   // Saisons passées complètes (au moins 10 sacs)
@@ -476,6 +482,8 @@ function estimate(o){
   const Fnow = Fat(F, s0, now);
   let endIdx = 365; while(endIdx>0 && F[endIdx] > .995) endIdx--; const end = s0 + (endIdx+1)*DAY;
   const fNow = (Fat(F, s0, now+15*DAY) - Fat(F, s0, now-15*DAY))/30; // densité autour d'aujourd'hui (fraction/jour)
+  // densité sur la même période que le rythme récent (sinon une montée en hiver ou une absence l'an dernier fausse la comparaison)
+  const Wr = rr && rr.W ? rr.W : 21*DAY, fWin = (Fat(F, s0, now) - Fat(F, s0, now-Wr)) / (Wr/DAY);
   const firstCur = cur.length ? cur[0].ts : now;
   let Fobs = Fnow - Fat(F, s0, firstCur);             // part de saison réellement observée cette année
   // on retire les absences (longs trous sans sac alors qu'on aurait dû en mettre plusieurs)
@@ -497,7 +505,7 @@ function estimate(o){
     let r = null, w = 0;
     const rS = Fobs >= .04 ? curN / (prevTotal * Fobs) : null;
     const rR = (rate && fNow > .001) ? rate / (prevTotal * fNow) : null;
-    if(rS!=null && rR!=null){ r = .5*rS + .5*rR; } else r = rS!=null ? rS : rR;
+    if(rS!=null && rR!=null){ r = .85*rS + (1-.85)*rR; } else r = rS!=null ? rS : rR;
     if(r==null) r = 1;
     const conf = Math.min(1, curN/12);
     r = 1 + (Math.max(.5, Math.min(2, r)) - 1)*conf;
@@ -543,7 +551,7 @@ if(typeof module!=='undefined') module.exports = globalThis.Estimateur;
 
 </script>
 <script>
-const VERSION = '1.9.12';
+const VERSION = '1.9.13';
 const ICONS = {
   flame:'<path d="M12 3c.8 3.2 5 5.6 5 10.2a5 5 0 0 1-10 0c0-2.1 1-3.6 2.1-4.6.2 1.6 1 2.6 2.1 3C10.9 9 11 6 12 3z"/><path d="M12 21a2.2 2.2 0 0 1-2.2-2.2c0-1.4 1.2-2.2 2.2-3.6 1 1.4 2.2 2.2 2.2 3.6A2.2 2.2 0 0 1 12 21z"/>',
   plus:'<path d="M12 5v14M5 12h14"/>',
