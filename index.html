@@ -107,6 +107,17 @@ svg.gz{display:block;width:100%;overflow:visible}
 .feu .fl0{fill:#e8590c}.feu .fl1{fill:#ff8a3d}.feu .fl2{fill:#ffd478}
 .feu.fOff .fl0{fill:var(--fg0)}.feu.fOff .fl1{fill:var(--fg1)}.feu.fOff .fl2{fill:var(--fg2)}
 .feu.fEco .fl0{fill:var(--fgE)}
+/* Icône feu animée : même dessin, seulement un vacillement des trois couches. */
+.feu .fl{transform-box:fill-box;transform-origin:50% 100%}
+.feu.fOn .fl{animation:flicker 1.1s ease-in-out infinite alternate}
+.feu.fOn .fl1{animation-delay:-.4s}
+.feu.fOn .fl2{animation-delay:-.7s;animation-duration:.9s}
+.feu.fEco .fl1,.feu.fEco .fl2{animation:flicker 2.2s ease-in-out infinite alternate}
+.feu.fEco .fl1{animation-delay:-.6s}
+.feu.fEco .fl2{animation-delay:-1.1s}
+.feu.noAnim .fl{animation:none!important}
+@keyframes flicker{0%{transform:scale(1,1) skewX(0)}50%{transform:scale(.95,1.06) skewX(-1.5deg)}100%{transform:scale(1.03,.97) skewX(1.5deg)}}
+@media (prefers-reduced-motion:reduce){.feu .fl{animation:none!important}}
 .feuTx{flex:1;min-width:0}
 .feu .st{font-weight:400;font-size:14px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .feu .st b{color:var(--fire2)}
@@ -243,6 +254,7 @@ textarea{width:100%;font:inherit;font-size:16px;padding:12px;border-radius:12px;
       <div class="mini"><b id="todayN">0</b><span>aujourd'hui</span></div>
       <div class="mini"><b id="weekN">0</b><span>7 derniers jours</span></div>
       <div class="mini"><b id="rateN">–</b><span>sacs / jour</span></div>
+      <div class="mini" id="wxTile"><b id="wxTileN">–</b><span>extérieur</span></div>
     </div>
     <div class="card feu fOff" id="feuCard" style="display:none">
       <span class="lTile feuIco" id="feuIco"></span>
@@ -742,9 +754,10 @@ function renderHome(){
 function sinceTxt(ts){ const lab = dayLabel(ts); return lab==="aujourd'hui" ? hm(ts) : lab==='hier' ? 'hier '+hm(ts) : 'le '+new Date(ts).toLocaleDateString('fr-FR',{day:'numeric',month:'short'}); }
 function renderFeu(){
   const c = $('feuCard'); c.style.display = cfg.feu ? 'flex' : 'none'; if(!cfg.feu) return;
-  if(!$('feuIco').firstChild) $('feuIco').innerHTML = `<svg width="31" height="31" viewBox="-0.66 -1.3 1.32 1.32">${LOGO_FLAME.map(([col,d],i)=>`<path class="fl${i}" d="${d}"/>`).join('')}</svg>`;
+  if(!$('feuIco').firstChild) $('feuIco').innerHTML = `<svg width="31" height="31" viewBox="-0.66 -1.3 1.32 1.32">${LOGO_FLAME.map(([col,d],i)=>`<path class="fl fl${i}" d="${d}"/>`).join('')}</svg>`;
   const m = feuMode(), l = feuLast();
   c.classList.toggle('fOff', m==='off'); c.classList.toggle('fOn', m==='on'); c.classList.toggle('fEco', m==='eco');
+  c.classList.toggle('noAnim', !animOn());
   $('feuSt').innerHTML = m==='off' ? 'Éteint' : '<b>'+(m==='eco'?'Mode éco':'Allumé')+'</b>';
   $('feuT').textContent = l ? '\u00a0· '+sinceTxt(l.ts) : '';
   $('feuBtn').textContent = m==='off' ? 'ON' : m==='on' ? 'Mode éco' : 'Éco ✓';
@@ -1194,12 +1207,12 @@ function renderFeuStats(a, b){
     const now = new Date();
     for(let i=11;i>=0;i--){ const d0 = new Date(now.getFullYear(), now.getMonth()-i, 1), k = d0.getFullYear()+'-'+String(d0.getMonth()+1).padStart(2,'0');
       const r = {on:0, eco:0}; keys.forEach(x=>{ if(x.startsWith(k)){ r.on+=days[x].on; r.eco+=days[x].eco; } });
-      groups.push({lab: MCOURT[d0.getMonth()], on:r.on, eco:r.eco}); }
+      groups.push({lab: MCOURT[d0.getMonth()], on:r.on, eco:r.eco, a:+d0, b:+new Date(d0.getFullYear(), d0.getMonth()+1, 1)}); }
     title = 'Heures de feu par mois';
   } else {
     const weekly = list.length>31;
-    if(weekly){ for(let i=0;i<list.length;i+=7){ const g=list.slice(i,i+7); groups.push({t:g[0].t, on:g.reduce((x,y)=>x+y.o.on,0)/g.length, eco:g.reduce((x,y)=>x+y.o.eco,0)/g.length}); } }
-    else list.forEach(x=>groups.push({t:x.t, on:x.o.on, eco:x.o.eco}));
+    if(weekly){ for(let i=0;i<list.length;i+=7){ const g=list.slice(i,i+7); groups.push({t:g[0].t, on:g.reduce((x,y)=>x+y.o.on,0)/g.length, eco:g.reduce((x,y)=>x+y.o.eco,0)/g.length, a:g[0].t, b:g[g.length-1].t+864e5}); } }
+    else list.forEach(x=>groups.push({t:x.t, on:x.o.on, eco:x.o.eco, a:x.t, b:x.t+864e5}));
     groups.forEach(g=>g.lab = new Date(g.t).toLocaleDateString('fr-FR',{day:'numeric',month:'short'}));
     title = weekly ? 'Heures de feu par jour (moyenne par semaine)' : 'Heures de feu par jour';
   }
@@ -1227,6 +1240,8 @@ function renderFeuStats(a, b){
       <svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="${title}"><line x1="10" x2="${W-10}" y1="${base}" y2="${base}" stroke="var(--line)"/>${bars}</svg>
       <div class="legend" style="margin:2px 6px 0"><span><i style="display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;background:#e8590c"></i>Feu normal</span><span><i style="display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;background:var(--ecoBar)"></i>Mode éco</span></div></div>
     <div class="card" style="padding:6px 12px"><table><tr><th>Mois</th><th>Allum.</th><th>Normal</th><th>Éco</th><th>% éco</th><th>Sacs</th></tr>${rows}</table></div>`;
+  // Température extérieure (weather.js) : bornes de chaque barre, dans l'ordre affiché
+  if(window.grWeatherFeu) grWeatherFeu(box.querySelector('svg[viewBox]'), groups.map(g=>({a:g.a,b:g.b})));
 }
 // Ce que brûle une heure de feu normal (a) et une heure d'éco (b), en sacs.
 function modeRates(a, b){
